@@ -280,3 +280,21 @@ async fn a_non_integer_owner_key_is_refused(app: Application) -> laravel::Result
     ));
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn only_canonical_integer_spellings_name_an_owner(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ada = common::user("Ada").await?;
+    let id = common::owner(&ada).int_key().unwrap_or_default();
+    credits_for(common::owner(&ada)).add(7, None, None).await?;
+    let spelled = credits_for_rust_laravel::ModelRef::new(common::owner(&ada).kind, id.to_string());
+    assert_eq!(credits_for(spelled).balance(None).await?, 7);
+    for odd in [format!("0{id}"), format!("+{id}"), format!(" {id}")] {
+        let owner = credits_for_rust_laravel::ModelRef::new("user", odd);
+        assert!(matches!(
+            credits_for(owner).balance(None).await,
+            Err(CreditsError::UnsupportedKey(_))
+        ));
+    }
+    Ok(())
+}

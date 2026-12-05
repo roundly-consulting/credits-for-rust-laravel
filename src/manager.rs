@@ -2,8 +2,8 @@
 
 use laravel::time::Timestamp;
 use money_for_rust_laravel::{Currency, RoundingMode};
-use package_toolkit_for_rust_laravel::async_trait;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
+use package_toolkit_for_rust_laravel::{app, async_trait};
 
 use crate::actions::{
     CaptureCreditHold, ExpireCreditHolds, FormatCredits, GetCreditsAvailable, GetCreditsAvailableWithin,
@@ -37,26 +37,32 @@ impl CreditsApi for CreditsManager {
     }
 
     async fn balance(&self, owner: &ModelRef, bucket: Option<&str>, at: Option<Timestamp>) -> Result<i64> {
+        running()?;
         GetCreditsBalance.execute(owner, bucket, at).await
     }
 
     async fn total(&self, owner: &ModelRef, buckets: Option<&[String]>, at: Option<Timestamp>) -> Result<i64> {
+        running()?;
         GetCreditsTotal.execute(owner, buckets, at).await
     }
 
     async fn modify(&self, owner: &ModelRef, change: CreditChange) -> Result<Credit> {
+        running()?;
         ModifyCredits.execute(owner, change).await
     }
 
     async fn set_to(&self, owner: &ModelRef, set: data::SetCredits) -> Result<Option<Credit>> {
+        running()?;
         SetCredits.execute(owner, set).await
     }
 
     async fn held(&self, owner: &ModelRef, bucket: Option<&str>) -> Result<i64> {
+        running()?;
         GetCreditsHeld.execute(owner, bucket).await
     }
 
     async fn available(&self, owner: &ModelRef, bucket: Option<&str>) -> Result<i64> {
+        running()?;
         GetCreditsAvailable.execute(owner, bucket).await
     }
 
@@ -66,6 +72,7 @@ impl CreditsApi for CreditsManager {
         bucket: Option<&str>,
         also_within: &[ModelRef],
     ) -> Result<CreditsAvailability> {
+        running()?;
         GetCreditsAvailableWithin.execute(owner, bucket, also_within).await
     }
 
@@ -74,22 +81,32 @@ impl CreditsApi for CreditsManager {
     }
 
     async fn hold(&self, owner: &ModelRef, hold: data::HoldCredits) -> Result<CreditHold> {
+        running()?;
         HoldCredits.execute(owner, hold).await
     }
 
     async fn capture(&self, hold: &mut CreditHold, capture: CaptureHold) -> Result<Credit> {
+        running()?;
         CaptureCreditHold.execute(hold, capture).await
     }
 
     async fn release(&self, hold: &mut CreditHold) -> Result<()> {
+        running()?;
         ReleaseCreditHold.execute(hold).await
     }
 
     async fn expire_holds(&self, now: Option<Timestamp>) -> Result<u64> {
+        running()?;
         ExpireCreditHolds.execute(now).await
     }
 
     async fn reset(&self, owner: &ModelRef, reset: data::ResetCredits) -> Result<CreditResetResult> {
+        running()?;
         Box::pin(ResetCredits.execute(owner, reset)).await
     }
+}
+
+/// `Ok` inside a running application: the actions read the database, which panics outside one.
+fn running() -> Result<()> {
+    Ok(app::ensure_running("CreditsManager")?)
 }

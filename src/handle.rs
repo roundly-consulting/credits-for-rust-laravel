@@ -21,13 +21,8 @@ use crate::models::{Credit, CreditHold};
 ///
 /// Outside a running application, or when the provider isn't registered.
 pub async fn credits() -> Result<Inject<dyn CreditsApi>> {
-    // `laravel::resolve` panics outside an application context; this is an error instead.
-    if laravel::context::Context::current().is_none() {
-        return Err(CreditsError::Framework(laravel::Error::msg(
-            "The credits API needs a running application.",
-        )));
-    }
-    Ok(laravel::resolve::<dyn CreditsApi>().await?)
+    // An error, never a panic, outside a running application.
+    Ok(package_toolkit_for_rust_laravel::app::resolve::<dyn CreditsApi>().await?)
 }
 
 /// One owner's credits in the default bucket (the PHP `Credits::for($owner)`); narrow with

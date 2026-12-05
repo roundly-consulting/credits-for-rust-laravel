@@ -5,7 +5,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, RwLock};
 
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::config::CreditsConfig;
 use crate::error::{CreditsError, Result, identity};
@@ -16,12 +16,13 @@ pub type ParentFuture = Pin<Box<dyn Future<Output = laravel::Result<Option<Model
 /// Names an owner's credit parent, or `None` at the top of its chain.
 pub type ParentResolver = Arc<dyn Fn(ModelRef) -> ParentFuture + Send + Sync>;
 
-/// The owner's integer key: the ledger holds `bigint` keys (`CREDITS_KEY_TYPE=bigint`).
+/// The owner's integer key: the ledger holds `bigint` keys (`CREDITS_KEY_TYPE=bigint`). A string
+/// key counts only when it spells a non-negative integer canonically.
 pub(crate) fn owner_key(owner: &ModelRef) -> Result<i64> {
-    match &owner.id {
-        RefKey::Int(id) => Ok(*id),
-        RefKey::String(_) => Err(CreditsError::UnsupportedKey(owner.clone())),
-    }
+    // Only a canonical spelling: `"5"` names row 5, `"05"`, `"+5"` and `" 5"` name none.
+    owner
+        .int_key()
+        .ok_or_else(|| CreditsError::UnsupportedKey(owner.clone()))
 }
 
 /// One owner a hold or debit must fit: the owner the call was made for, one of its credit
@@ -53,10 +54,7 @@ impl std::fmt::Debug for CreditParents {
 impl CreditParents {
     /// The application's parents, or none outside a running application.
     pub(crate) async fn current() -> Arc<Self> {
-        if laravel::context::Context::current().is_none() {
-            return Arc::new(Self::default());
-        }
-        match laravel::resolve::<Self>().await {
+        match package_toolkit_for_rust_laravel::app::resolve::<Self>().await {
             Ok(parents) => Arc::from(parents),
             Err(_) => Arc::new(Self::default()),
         }

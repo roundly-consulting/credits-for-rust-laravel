@@ -61,5 +61,10 @@ pub use provider::CreditsServiceProvider;
 pub use resets::{MAX_KEY_LENGTH, key as period_key};
 pub use traits::{HasCreditParent, HasCredits};
 
+// Hosts name owners (`ModelRef`) and implement the contract (`async_trait`) without adding the
+// toolkit themselves.
+pub use package_toolkit_for_rust_laravel::async_trait;
+pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+
 /// The translation namespace: `credits::messages.insufficient`.
 pub const NAMESPACE: &str = "credits";

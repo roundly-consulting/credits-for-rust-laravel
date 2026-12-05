@@ -129,7 +129,16 @@ async fn the_api_outside_an_application_fails_without_panicking() {
     let outcome = credits_for(package_toolkit_for_rust_laravel::reference::ModelRef::new("user", 1))
         .balance(None)
         .await;
-    assert!(matches!(outcome, Err(CreditsError::Framework(_))));
+    assert!(
+        matches!(outcome, Err(CreditsError::Framework(ref error)) if error.to_string().contains("needs a running Laravel Rust application"))
+    );
+    assert!(credits_for_rust_laravel::credits().await.is_err());
+    let manager = credits_for_rust_laravel::CreditsManager;
+    let owner = credits_for_rust_laravel::ModelRef::new("user", 1);
+    assert!(matches!(
+        credits_for_rust_laravel::CreditsApi::balance(&manager, &owner, None, None).await,
+        Err(CreditsError::Framework(_))
+    ));
 }
 
 #[laravel::test(app = create_unmigrated)]

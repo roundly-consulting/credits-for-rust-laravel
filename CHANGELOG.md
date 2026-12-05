@@ -16,3 +16,14 @@ All notable changes to `credits-for-rust-laravel` are documented in this file. T
   `money-for-rust-laravel`, nested budgets (credit parents and extra ceilings), the
   `HasCredits` / `HasCreditParent` host traits, the five events, the `CreditsFake`, English and
   Slovak messages, and the PHP twin's schema and contract fixtures.
+- `ModelRef`, `RefKey` and `async_trait` are re-exported at the crate root, so the app doesn't
+  add the toolkit for them.
+- CI runs the doctests (`cargo test --doc`), which `llvm-cov` skips.
+
+### Changed
+
+- `credits()` resolves through the toolkit's `app::resolve`, and every `CreditsManager` method
+  that reads the database returns `CreditsError::Framework` outside a running application,
+  never a panic.
+- A string owner key counts only in its canonical spelling: `"5"` names owner 5, while `"05"`,
+  `"+5"` and `" 5"` are `UnsupportedKey`.

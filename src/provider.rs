@@ -10,7 +10,7 @@ use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::embed::Embedded;
 use laravel::foundation::ServiceProvider;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 use package_toolkit_for_rust_laravel::{database, reference, translation};
 
 use crate::NAMESPACE;
@@ -83,7 +83,7 @@ impl CreditsServiceProvider {
     {
         let resolver: ParentResolver = Arc::new(|owner: ModelRef| {
             Box::pin(async move {
-                let RefKey::Int(id) = owner.id else {
+                let Some(id) = owner.int_key() else {
                     return Ok(None);
                 };
                 match database::query::<M>().find(id).await? {
