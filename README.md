@@ -30,8 +30,14 @@ wire formats.
 Requires Rust 1.99 and Laravel Rust 0.2.
 
 ```bash
-cargo add credits-for-rust-laravel money-for-rust-laravel --features postgres   # or mysql, sqlite
+cargo add credits-for-rust-laravel
+cargo add money-for-rust-laravel
+cargo add package-toolkit-for-rust-laravel   # ModelRef, which names an owner
 ```
+
+The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
+docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql` or
+`database-sqlite`) completes the build.
 
 ## Usage
 
