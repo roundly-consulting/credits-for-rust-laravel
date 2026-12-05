@@ -13,7 +13,16 @@ use common::{owner, user};
 fn create_with_resolvers() -> Application {
     let provider = CreditsServiceProvider::new()
         .parents_of::<common::Budget>()
-        .modifiable(|| async { Ok(vec![ModelRef::new("user", 1), ModelRef::new("user", 2)]) });
+        // Every user, as a host's resolver would yield them (never assumed keys).
+        .modifiable(|| async {
+            Ok(common::User::query()
+                .order_by(common::User::id)
+                .get()
+                .await?
+                .iter()
+                .map(ModelRef::of)
+                .collect())
+        });
     common::with_points(
         testing_for_rust_laravel::app::configure(common::DIR, provider)
             .with_providers(|providers| {
