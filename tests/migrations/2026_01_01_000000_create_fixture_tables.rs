@@ -1,0 +1,21 @@
+//! The host fixtures: users, and budgets nested by `parent_id`.
+
+use laravel::db::AnyTransaction;
+
+pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .create("users", |table| {
+            table.id();
+            table.string("name");
+            table.timestamps();
+        })
+        .await?;
+    tx.schema()
+        .create("budgets", |table| {
+            table.id();
+            table.string("name");
+            table.big_integer("parent_id").nullable();
+            table.timestamps();
+        })
+        .await
+}

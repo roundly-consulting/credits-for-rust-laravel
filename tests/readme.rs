@@ -1,62 +1,49 @@
 //! The README's usage example, run as written.
 
+mod common;
+
 use std::sync::Arc;
 
+use credits_for_rust_laravel::{CreditsApi, CreditsError, CreditsFake, HasCredits, ResetPeriod, credits_for};
 use laravel::testing::prelude::*;
-use package_template_for_rust_laravel::{
-    PackageTemplateApi, PackageTemplateFake, PackageTemplateServiceProvider, package_template,
-};
-use package_toolkit_for_rust_laravel::locale;
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
-fn create() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider).create()
-}
+use common::user;
 
-fn create_repeating() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "2")])
-        .create()
-}
-
-#[laravel::test(app = create)]
+#[laravel::test(app = common::create)]
 async fn the_readme_example_works(app: Application) -> laravel::Result<()> {
     let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada!");
+    let ada = user("Ada").await?;
 
-    locale::set("sk");
-    assert_eq!(package_template().await?.greet("Ada").await?, "Ahoj, Ada!");
+    let wallet = credits_for(ModelRef::of(&ada));
+    wallet.add(100, Some("Welcome bonus"), None).await?;
+    wallet.deduct(30, Some("Report export"), None).await?;
+    assert_eq!(ada.credits_balance(None, None).await?, 70);
+
+    let refused = wallet.deduct(500, None, None).await;
+    assert!(matches!(refused, Err(CreditsError::InsufficientCredits { .. })));
+
+    wallet
+        .bucket("promo")
+        .reset(ResetPeriod::Monthly, 50, None, None)
+        .await?;
+    assert_eq!(ada.total_credits_balance(None).await?, 120);
     Ok(())
 }
 
-#[laravel::test(app = create_repeating)]
-async fn the_greeting_repeats_as_configured(app: Application) -> laravel::Result<()> {
-    let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada! Hello, Ada!");
+#[laravel::test(app = common::create)]
+async fn the_fake_records_changes(app: Application) -> laravel::Result<()> {
+    let fake = Arc::new(CreditsFake::default());
+    app.swap_as(fake.clone() as Arc<dyn CreditsApi>);
+    let ada = user("Ada").await?;
+    let who = ModelRef::of(&ada);
+
+    credits_for(who.clone()).add(100, None, None).await?;
+    credits_for(who.clone()).deduct(30, None, None).await?;
+
+    fake.assert_added(&who, Some(100), None);
+    fake.assert_deducted(&who, Some(30), None);
+    assert_eq!(ada.credits_balance(None, None).await?, 70);
+    assert_eq!(credits_for_rust_laravel::Credit::query().count().await?, 0);
     Ok(())
-}
-
-#[laravel::test(app = create)]
-async fn the_fake_records_calls(app: Application) -> laravel::Result<()> {
-    let fake = Arc::new(PackageTemplateFake::default());
-    app.swap_as(fake.clone() as Arc<dyn PackageTemplateApi>);
-    fake.assert_nothing_greeted();
-
-    assert_eq!(package_template().await?.greet("Ada").await?, "greeted Ada");
-    fake.assert_greeted("Ada");
-    assert_eq!(fake.greeted(), vec!["Ada".to_owned()]);
-    Ok(())
-}
-
-#[test]
-#[should_panic(expected = "wasn't greeted")]
-fn the_fake_fails_on_a_missing_call() {
-    PackageTemplateFake::default().assert_greeted("Ada");
-}
-
-#[test]
-#[should_panic(expected = "PACKAGE_TEMPLATE_REPEAT")]
-fn an_out_of_range_setting_stops_the_app() {
-    let _ = testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "9")])
-        .create();
 }

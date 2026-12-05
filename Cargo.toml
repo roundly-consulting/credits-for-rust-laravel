@@ -1,32 +1,53 @@
 [package]
-name = "package-template-for-rust-laravel"
+name = "credits-for-rust-laravel"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
-description = "Package Template for Laravel Rust."
+description = "Credits and wallet balances for Laravel Rust: an append-only int64 ledger with named buckets, row-locked overdraft guards, holds, periodic resets, money buckets and nested budgets."
 license = "MIT"
 authors = ["Andrej Mihaliak <andrej@mihaliak.com>"]
-repository = "https://github.com/roundly-consulting/package-template-for-rust-laravel"
-homepage = "https://roundly-consulting.com/open-source/docs/package-template-for-rust-laravel"
-documentation = "https://docs.rs/package-template-for-rust-laravel"
+repository = "https://github.com/roundly-consulting/credits-for-rust-laravel"
+homepage = "https://roundly-consulting.com/open-source/docs/credits-for-rust-laravel"
+documentation = "https://docs.rs/credits-for-rust-laravel"
 readme = "README.md"
-keywords = ["laravel", "laravel-rust"]
-categories = ["web-programming"]
-include = ["src/**", "resources/**", "Cargo.toml", "README.md", "LICENSE.md", "CHANGELOG.md"]
+keywords = ["laravel", "laravel-rust", "credits", "wallet", "ledger"]
+categories = ["web-programming", "database"]
+include = ["src/**", "resources/**", "database/**", "build.rs", "Cargo.toml", "README.md", "LICENSE.md", "CHANGELOG.md"]
 
-# A crate with models and migrations adds the driver passthrough features and docs.rs metadata
-# (see the rust-laravel-package-developer skill, "Cargo.toml"), sets FEATURES: sqlite in both
-# workflows, and uncomments the PostgreSQL leg in run-tests.yml.
+[features]
+## Standalone builds, tests and docs.rs only: a database driver for `laravel-rust`. The host's own
+## driver feature completes the build.
+sqlite = [
+    "laravel-rust/database-sqlite",
+    "package-toolkit-for-rust-laravel/sqlite",
+    "money-for-rust-laravel/sqlite",
+]
+postgres = [
+    "laravel-rust/database-postgres",
+    "package-toolkit-for-rust-laravel/postgres",
+    "money-for-rust-laravel/postgres",
+]
+mysql = [
+    "laravel-rust/database-mysql",
+    "package-toolkit-for-rust-laravel/mysql",
+    "money-for-rust-laravel/mysql",
+]
+
+[package.metadata.docs.rs]
+features = ["sqlite"]
 
 [dependencies]
-laravel-rust = { version = "0.2", default-features = false }
-package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel" }
+laravel-rust = { version = "0.2", default-features = false, features = ["database"] }
+package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel", features = ["database"] }
+money-for-rust-laravel = { version = "0.1", path = "../money-for-rust-laravel" }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
 
 [dev-dependencies]
-laravel-rust = { version = "0.2", default-features = false }
-testing-for-rust-laravel = { version = "0.1", path = "../testing-for-rust-laravel" }
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+laravel-rust = { version = "0.2", default-features = false, features = ["database-sqlite"] }
+testing-for-rust-laravel = { version = "0.1", path = "../testing-for-rust-laravel", features = ["schema"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 
 [lints.rust]
 unsafe_code = "forbid"
