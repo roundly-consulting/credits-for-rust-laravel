@@ -17,6 +17,7 @@ use crate::enums::CreditHoldStatus;
 use crate::error::{CreditsError, Result};
 use crate::guard;
 use crate::holds;
+use crate::keys::{self, CreditId};
 use crate::ledger;
 use crate::manager::CreditsManager;
 use crate::models::{Credit, CreditHold};
@@ -58,7 +59,7 @@ struct TrackedHold {
     /// A saved hold the fake resolved: its row still reads as held in the database.
     real: bool,
     /// On an ancestor's level of a fake hold: the key of the hold the call made.
-    origin: Option<i64>,
+    origin: Option<CreditId>,
 }
 
 #[derive(Debug, Clone)]
@@ -79,10 +80,10 @@ struct State {
 }
 
 impl State {
-    /// A key for an unsaved row the fake made: negative, so it never names a saved row.
-    fn key(&mut self) -> i64 {
-        self.next_key -= 1;
-        self.next_key
+    /// A key for an unsaved row the fake made: negative, so it never names a saved row (a
+    /// fresh ULID / UUID on a string-id build).
+    fn key(&mut self) -> CreditId {
+        keys::unsaved_id(&mut self.next_key)
     }
 }
 
@@ -250,7 +251,7 @@ impl CreditsFake {
     }
 
     /// Marks a tracked hold resolved.
-    fn resolve_hold(&self, id: i64, resolve: impl Fn(&mut CreditHold)) -> Option<CreditHold> {
+    fn resolve_hold(&self, id: CreditId, resolve: impl Fn(&mut CreditHold)) -> Option<CreditHold> {
         let mut state = self.state();
         let entry = state.holds.iter_mut().find(|entry| entry.hold.id == id)?;
         resolve(&mut entry.hold);

@@ -6,6 +6,7 @@ use laravel::time::ZonedDateTime;
 
 use crate::data::Period;
 use crate::error::{InvalidArgument, Result};
+use crate::keys::CreditId;
 use crate::owner::owner_key;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
@@ -52,7 +53,7 @@ pub(crate) async fn claimed(owner: &ModelRef, bucket: &str, key: &str) -> Result
 }
 
 /// Points the marker at the delta row the reset wrote.
-pub(crate) async fn link(owner: &ModelRef, bucket: &str, key: &str, credit: i64) -> Result<()> {
+pub(crate) async fn link(owner: &ModelRef, bucket: &str, key: &str, credit: CreditId) -> Result<()> {
     row(owner, bucket, key)?.update(values! { credit_id: credit }).await?;
     Ok(())
 }

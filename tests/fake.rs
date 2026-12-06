@@ -1,6 +1,15 @@
 //! The fake: records every change, keeps an in-memory ledger on top of the real rows, guards and
 //! resolves holds like the real ledger, and writes nothing.
 
+// Integer owners and ids; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` /
+// `uuid-ids` / `ulid-ids` builds.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-ids",
+    feature = "ulid-ids"
+)))]
+
 mod common;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};

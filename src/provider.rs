@@ -16,6 +16,7 @@ use package_toolkit_for_rust_laravel::{database, reference, translation};
 use crate::NAMESPACE;
 use crate::config::CreditsConfig;
 use crate::contract::CreditsApi;
+use crate::keys::{self, HostKey};
 use crate::manager::CreditsManager;
 use crate::owner::{CreditParents, ParentResolver};
 use crate::traits::HasCreditParent;
@@ -79,11 +80,11 @@ impl CreditsServiceProvider {
     #[must_use]
     pub fn parents_of<M>(mut self) -> Self
     where
-        M: HasCreditParent<Key = i64> + Send + Sync + 'static,
+        M: HasCreditParent<Key = HostKey> + Send + Sync + 'static,
     {
         let resolver: ParentResolver = Arc::new(|owner: ModelRef| {
             Box::pin(async move {
-                let Some(id) = owner.int_key() else {
+                let Some(id) = keys::parse(&owner.id) else {
                     return Ok(None);
                 };
                 match database::query::<M>().find(id).await? {

@@ -1,5 +1,14 @@
 //! Periodic resets: once per period and bucket, the default meta, and the commands.
 
+// Integer owners and ids; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` /
+// `uuid-ids` / `ulid-ids` builds.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-ids",
+    feature = "ulid-ids"
+)))]
+
 mod common;
 
 use credits_for_rust_laravel::{CreditsServiceProvider, HasCredits, ResetCredits, ResetPeriod, credits, credits_for};

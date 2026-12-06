@@ -8,9 +8,20 @@ use laravel::db::AnyTransaction;
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("credits", |table| {
+            // `CREDITS_PRIMARY_KEY_TYPE`: the `uuid-ids` / `ulid-ids` feature picks the id.
+            #[cfg(not(any(feature = "uuid-ids", feature = "ulid-ids")))]
             table.id();
-            // `CREDITS_KEY_TYPE=bigint`, the only key type the crate supports.
+            #[cfg(feature = "uuid-ids")]
+            table.uuid("id").primary();
+            #[cfg(feature = "ulid-ids")]
+            table.ulid("id").primary();
+            // `CREDITS_KEY_TYPE`: the `uuid-keys` / `ulid-keys` feature picks the owner columns.
+            #[cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
             table.morphs("creditable");
+            #[cfg(feature = "uuid-keys")]
+            table.uuid_morphs("creditable");
+            #[cfg(feature = "ulid-keys")]
+            table.ulid_morphs("creditable");
             table.string("bucket").default("default").index();
             table.big_integer("amount");
             table.string("description").nullable();
@@ -24,7 +35,13 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("credit_locks", |table| {
+            // `CREDITS_KEY_TYPE`: the `uuid-keys` / `ulid-keys` feature picks the owner columns.
+            #[cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
             table.morphs("creditable");
+            #[cfg(feature = "uuid-keys")]
+            table.uuid_morphs("creditable");
+            #[cfg(feature = "ulid-keys")]
+            table.ulid_morphs("creditable");
             table.big_integer("version").unsigned().default("0");
 
             table.primary(["creditable_type", "creditable_id"]);

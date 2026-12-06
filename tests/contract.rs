@@ -3,6 +3,15 @@
 //! stored rows, owner-lock versions and event sequence of the PHP scenario
 //! (`ContractFixturesTest.php`). The fixtures come from SQLite, so the database checks run there.
 
+// Integer owners and ids; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` /
+// `uuid-ids` / `ulid-ids` builds.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-ids",
+    feature = "ulid-ids"
+)))]
+
 mod common;
 
 use std::str::FromStr;

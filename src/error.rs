@@ -5,6 +5,7 @@ use package_toolkit_for_rust_laravel::config::ConfigError;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 use package_toolkit_for_rust_laravel::translation;
 
+use crate::keys::CreditId;
 use crate::ledger::Overflow;
 
 /// Everything the credits API can fail with. Each variant is one of the PHP twin's exceptions
@@ -38,7 +39,7 @@ pub enum CreditsError {
     #[status(409)]
     HoldNotActive {
         /// The hold's key.
-        hold: i64,
+        hold: CreditId,
         /// What it was found as: `captured`, `released`, `expired` or `deleted`.
         status: String,
     },
@@ -53,7 +54,7 @@ pub enum CreditsError {
     #[status(403)]
     ForeignHold {
         /// The hold's key.
-        hold: i64,
+        hold: CreditId,
     },
 
     /// `LinkedCreditHoldException`: a capture or release named another level of a hold.
@@ -61,9 +62,9 @@ pub enum CreditsError {
     #[status(409)]
     LinkedHold {
         /// The hold's key.
-        hold: i64,
+        hold: CreditId,
         /// The hold the call made, which resolves every level.
-        origin: i64,
+        origin: CreditId,
     },
 
     /// `InvalidCreditParentException::cycle()`: an owner's credit parents loop back.
@@ -103,9 +104,10 @@ pub enum CreditsError {
     #[status(422)]
     InvalidArgument(InvalidArgument),
 
-    /// An owner whose key isn't an integer: the ledger holds integer keys
-    /// (`CREDITS_KEY_TYPE=bigint`).
-    #[error("Only integer model keys are supported, [{}#{}] given.", .0.kind, .0.id)]
+    /// An owner whose key isn't one the ledger holds: an integer (`CREDITS_KEY_TYPE=bigint`), a
+    /// UUID or a ULID with the `uuid-keys` / `ulid-keys` feature, each in its canonical spelling
+    /// (`"05"` is refused, `"5"` names row 5).
+    #[error("Only {} model keys are supported, [{}#{}] given.", crate::keys::described(), .0.kind, .0.id)]
     #[status(422)]
     UnsupportedKey(ModelRef),
 
@@ -155,7 +157,7 @@ pub enum InvalidArgument {
     )]
     CaptureAmount {
         /// The hold's key.
-        hold: i64,
+        hold: CreditId,
         /// The held amount.
         held: i64,
         /// The amount given.
@@ -171,7 +173,7 @@ pub enum InvalidArgument {
     #[error("The owner of credit hold [{hold}] is gone or not Creditable.")]
     OwnerGone {
         /// The hold's key.
-        hold: i64,
+        hold: CreditId,
     },
 }
 

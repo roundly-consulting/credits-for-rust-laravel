@@ -36,7 +36,12 @@ cargo add money-for-rust-laravel
 
 The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
 docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql` or
-`database-sqlite`) completes the build.
+`database-sqlite`) completes the build. Owners keyed by UUID or ULID (`CREDITS_KEY_TYPE`), or a
+ledger keyed by them (`CREDITS_PRIMARY_KEY_TYPE`), enable a feature in `Cargo.toml`:
+
+```toml
+credits-for-rust-laravel = { version = "0.1", features = ["uuid-keys"] } # or "ulid-keys"; "uuid-ids" / "ulid-ids" for the ledger
+```
 
 ## Usage
 

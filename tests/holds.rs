@@ -1,5 +1,14 @@
 //! Holds: reservations, their expiry, capture and release, and the guard that counts them.
 
+// Integer owners and ids; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` /
+// `uuid-ids` / `ulid-ids` builds.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-ids",
+    feature = "ulid-ids"
+)))]
+
 mod common;
 
 use credits_for_rust_laravel::{
@@ -9,6 +18,7 @@ use credits_for_rust_laravel::{
 use laravel::event;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use common::{owner, user};
 
@@ -140,6 +150,33 @@ async fn a_scope_only_resolves_its_own_holds(app: Application) -> laravel::Resul
     assert!(
         matches!(credits().await?.release(&mut gone).await, Err(CreditsError::HoldNotActive { status, .. }) if status == "deleted")
     );
+    Ok(())
+}
+
+#[laravel::test(app = common::create_holds)]
+async fn a_scope_named_by_the_canonical_text_key_resolves_its_own_hold(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ada = user("Ada").await?;
+    // `"5"` names owner 5 everywhere else in the ledger: the hold made under one spelling is the
+    // owner's under the other.
+    let spelled = ModelRef::new("user", ada.id.to_string());
+    credits_for(owner(&ada)).add(10, None, None).await?;
+    let mut hold = credits_for(owner(&ada)).hold(5, None, None, None).await?;
+    credits_for(spelled.clone())
+        .capture(&mut hold, None, None, None)
+        .await?;
+    assert_eq!(hold.status, CreditHoldStatus::Captured);
+    let mut second = credits_for(spelled.clone()).hold(2, None, None, None).await?;
+    credits_for(owner(&ada)).release(&mut second).await?;
+    assert_eq!(second.status, CreditHoldStatus::Released);
+    // A non-canonical spelling is still another owner.
+    let mut third = credits_for(owner(&ada)).hold(1, None, None, None).await?;
+    assert!(matches!(
+        credits_for(ModelRef::new("user", format!("0{}", ada.id)))
+            .release(&mut third)
+            .await,
+        Err(CreditsError::ForeignHold { .. })
+    ));
     Ok(())
 }
 

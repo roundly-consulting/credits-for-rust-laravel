@@ -19,6 +19,10 @@ All notable changes to `credits-for-rust-laravel` are documented in this file. T
 - `ModelRef`, `RefKey` and `async_trait` are re-exported at the crate root, so the app doesn't
   add the toolkit for them.
 - CI runs the doctests (`cargo test --doc`), which `llvm-cov` skips.
+- UUID and ULID keys, PHP's `credits.key_type` and `credits.primary_key_type`, as build features:
+  `uuid-keys` / `ulid-keys` key the owners (`HostKey`), `uuid-ids` / `ulid-ids` key the ledger
+  rows and holds (`CreditId`). `CREDITS_KEY_TYPE` and `CREDITS_PRIMARY_KEY_TYPE` must name the
+  type the build stores, or the boot stops. CI runs the key builds on SQLite and PostgreSQL.
 
 ### Changed
 
@@ -27,3 +31,8 @@ All notable changes to `credits-for-rust-laravel` are documented in this file. T
   never a panic.
 - A string owner key counts only in its canonical spelling: `"5"` names owner 5, while `"05"`,
   `"+5"` and `" 5"` are `UnsupportedKey`.
+
+### Fixed
+
+- A scope named by the owner's canonical text key (`"5"`) captures and releases that owner's
+  holds instead of refusing them as `ForeignHold`.

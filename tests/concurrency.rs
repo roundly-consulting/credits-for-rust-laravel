@@ -3,6 +3,15 @@
 //! debits serialise. A row lock on PostgreSQL and MySQL, the write lock on SQLite (whose busy
 //! refusals are retried here, as a host would).
 
+// Integer owners and ids; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` /
+// `uuid-ids` / `ulid-ids` builds.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-ids",
+    feature = "ulid-ids"
+)))]
+
 mod common;
 
 use std::future::Future;

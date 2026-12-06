@@ -3,11 +3,12 @@
 use laravel::db::{Builder, Condition, col};
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde_json::Value;
 
 use crate::config::CreditsConfig;
 use crate::error::Result;
+use crate::keys::{self, CreditId, HostKey};
 use crate::owner::owner_key;
 
 /// One immutable ledger row (`credits`): a balance is the sum of an owner's rows in one
@@ -15,12 +16,12 @@ use crate::owner::owner_key;
 /// every row, [`Credit::not_trashed`] is the live filter every package read applies.
 #[model(table = "credits")]
 pub struct Credit {
-    /// The key.
-    pub id: i64,
+    /// The key: an integer, or a ULID / UUID with the `ulid-ids` / `uuid-ids` feature.
+    pub id: CreditId,
     /// The owner's morph name.
     pub creditable_type: String,
     /// The owner's key.
-    pub creditable_id: i64,
+    pub creditable_id: HostKey,
     /// The bucket.
     #[default]
     pub bucket: String,
@@ -67,8 +68,8 @@ impl Credit {
     ///
     /// # Errors
     ///
-    /// [`CreditsError::UnsupportedKey`](crate::CreditsError::UnsupportedKey) for a non-integer
-    /// key.
+    /// [`CreditsError::UnsupportedKey`](crate::CreditsError::UnsupportedKey) for a key this
+    /// build doesn't store.
     pub fn of(owner: &ModelRef) -> Result<Builder<Self>> {
         let id = owner_key(owner)?;
         Ok(Self::query()
@@ -82,7 +83,7 @@ impl Credit {
     pub fn creditable(&self) -> ModelRef {
         ModelRef {
             kind: self.creditable_type.clone(),
-            id: RefKey::Int(self.creditable_id),
+            id: keys::to_ref(&self.creditable_id),
         }
     }
 }
@@ -97,7 +98,7 @@ impl CreditFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Credit> {
         create!(Credit {
             creditable_type: "user",
-            creditable_id: 1_i64,
+            creditable_id: keys::placeholder_owner(),
             bucket: CreditsConfig::current().bucket(),
             amount: fake.number(-1000_i64..=1000),
             description: fake.boolean(50).then(|| fake.sentence()),
@@ -105,15 +106,19 @@ impl CreditFactory {
         })
     }
 
-    /// Of `owner` (an integer key; any other key leaves the default owner).
+    /// Of `owner` (a key this build stores, [`HostKey`]; any other key leaves the default
+    /// owner).
     #[must_use]
     pub fn for_owner(self, owner: &ModelRef) -> Self {
         let kind = owner.kind.clone();
-        let id = match &owner.id {
-            RefKey::Int(id) => *id,
-            RefKey::String(_) => 0,
-        };
-        self.state(move |row, _| row.creditable_type(kind.clone()).creditable_id(id))
+        let id = keys::parse(&owner.id);
+        self.state(move |row, _| {
+            let row = row.creditable_type(kind.clone());
+            match id {
+                Some(id) => row.creditable_id(id),
+                None => row,
+            }
+        })
     }
 
     /// In `bucket`.

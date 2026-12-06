@@ -6,6 +6,7 @@ use money_for_rust_laravel::{Currency, RoundingMode, currencies};
 use package_toolkit_for_rust_laravel::config::{ConfigError, Ranged, ensure_one_of};
 
 use crate::error::{CreditsError, Result};
+use crate::keys;
 
 /// The package's settings, read from the environment (the PHP twin's `config/credits.php`; the
 /// PHP env names where the PHP config reads env). Hosts may also change them in code with
@@ -20,13 +21,16 @@ pub struct CreditsConfig {
     #[env("CREDITS_RUN_MIGRATIONS", default = true)]
     pub run_migrations: bool,
 
-    /// The key type of the owners' `creditable_id` columns (`CREDITS_KEY_TYPE`): only
-    /// `bigint` is supported.
+    /// The key type of the owners' `creditable_id` columns (`CREDITS_KEY_TYPE`): `bigint`,
+    /// `uuid` or `ulid`. It must be the type this build stores ([`host_key_type`](crate::host_key_type)):
+    /// `uuid` and `ulid` need the `uuid-keys` / `ulid-keys` feature.
     #[env("CREDITS_KEY_TYPE", default = "bigint")]
     pub key_type: String,
 
-    /// The key type of the package's own tables (`CREDITS_PRIMARY_KEY_TYPE`): only `bigint` is
-    /// supported.
+    /// The key type of the package's own rows, ledger rows and holds (`CREDITS_PRIMARY_KEY_TYPE`):
+    /// `bigint`, `uuid` or `ulid`. It must be the type this build stores
+    /// ([`primary_key_type`](crate::primary_key_type)): `uuid` and `ulid` need the `uuid-ids` /
+    /// `ulid-ids` feature.
     #[env("CREDITS_PRIMARY_KEY_TYPE", default = "bigint")]
     pub primary_key_type: String,
 
@@ -147,14 +151,21 @@ impl CreditsConfig {
     ///
     /// # Errors
     ///
-    /// The first problem: a key type other than `bigint`, or a currency entry that isn't
-    /// `bucket:CODE` with a registered code.
+    /// The first problem: a key type other than the one this build stores (for the owners or
+    /// for the package's own rows), or a currency entry that isn't `bucket:CODE` with a
+    /// registered code.
     pub fn validate(&self) -> Result<()> {
-        ensure_one_of("credits.key_type", &blank_or(&self.key_type, "bigint"), &["bigint"])?;
-        ensure_one_of(
+        compiled_key_type(
+            "credits.key_type",
+            &self.key_type,
+            keys::host_key_type(),
+            "uuid-keys` or `ulid-keys",
+        )?;
+        compiled_key_type(
             "credits.primary_key_type",
-            &blank_or(&self.primary_key_type, "bigint"),
-            &["bigint"],
+            &self.primary_key_type,
+            keys::primary_key_type(),
+            "uuid-ids` or `ulid-ids",
         )?;
         for entry in &self.currencies {
             if entry.trim().is_empty() {
@@ -184,6 +195,21 @@ impl CreditsConfig {
             "DISABLED".to_owned()
         }
     }
+}
+
+/// `value` (blank: `bigint`) is a key type, and the one this build stores.
+fn compiled_key_type(key: &str, value: &str, compiled: &str, features: &str) -> Result<()> {
+    let given = blank_or(value, "bigint");
+    ensure_one_of(key, &given, &["bigint", "uuid", "ulid"])?;
+    if given != compiled {
+        return Err(ConfigError::invalid(
+            key,
+            value,
+            format!("expected {compiled}, the type this build stores (enable the `{features}` feature for another)"),
+        )
+        .into());
+    }
+    Ok(())
 }
 
 /// `value`, lower-cased, or `default` when it is blank.

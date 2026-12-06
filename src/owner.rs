@@ -9,6 +9,7 @@ use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::config::CreditsConfig;
 use crate::error::{CreditsError, Result, identity};
+use crate::keys::{self, HostKey};
 
 /// The future a [`ParentResolver`] returns.
 pub type ParentFuture = Pin<Box<dyn Future<Output = laravel::Result<Option<ModelRef>>> + Send>>;
@@ -16,13 +17,11 @@ pub type ParentFuture = Pin<Box<dyn Future<Output = laravel::Result<Option<Model
 /// Names an owner's credit parent, or `None` at the top of its chain.
 pub type ParentResolver = Arc<dyn Fn(ModelRef) -> ParentFuture + Send + Sync>;
 
-/// The owner's integer key: the ledger holds `bigint` keys (`CREDITS_KEY_TYPE=bigint`). A string
-/// key counts only when it spells a non-negative integer canonically.
-pub(crate) fn owner_key(owner: &ModelRef) -> Result<i64> {
-    // Only a canonical spelling: `"5"` names row 5, `"05"`, `"+5"` and `" 5"` name none.
-    owner
-        .int_key()
-        .ok_or_else(|| CreditsError::UnsupportedKey(owner.clone()))
+/// The owner's key as this build stores it ([`HostKey`], `CREDITS_KEY_TYPE`), in its canonical
+/// spelling only: `"5"` names row 5, `"05"`, `"+5"` and `" 5"` name none; a UUID is lowercase, a
+/// ULID uppercase.
+pub(crate) fn owner_key(owner: &ModelRef) -> Result<HostKey> {
+    keys::parse(&owner.id).ok_or_else(|| CreditsError::UnsupportedKey(owner.clone()))
 }
 
 /// One owner a hold or debit must fit: the owner the call was made for, one of its credit

@@ -1,6 +1,15 @@
 //! The ledger: grants, debits, the overdraft guard and its minimum, exact balances, point-in-time
 //! reads, totals, soft-deleted rows, events and the host trait.
 
+// Integer owners and ids; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` /
+// `uuid-ids` / `ulid-ids` builds.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-ids",
+    feature = "ulid-ids"
+)))]
+
 mod common;
 
 use credits_for_rust_laravel::{

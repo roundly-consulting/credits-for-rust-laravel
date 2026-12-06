@@ -3,12 +3,13 @@
 use laravel::db::{Builder, Condition, col};
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde_json::Value;
 
 use crate::config::CreditsConfig;
 use crate::enums::CreditHoldStatus;
 use crate::error::Result;
+use crate::keys::{self, CreditId, HostKey};
 use crate::owner::owner_key;
 
 /// A reservation of part of one bucket's balance (`credit_holds`). While it is held (and not
@@ -17,12 +18,12 @@ use crate::owner::owner_key;
 #[model(table = "credit_holds")]
 pub struct CreditHold {
     /// The key. A hold the [`CreditsFake`](crate::CreditsFake) made is never saved and has a
-    /// negative key.
-    pub id: i64,
+    /// negative key (a fresh ULID / UUID with the `ulid-ids` / `uuid-ids` feature).
+    pub id: CreditId,
     /// The owner's morph name.
     pub creditable_type: String,
     /// The owner's key.
-    pub creditable_id: i64,
+    pub creditable_id: HostKey,
     /// The bucket it reserves in.
     pub bucket: String,
     /// The reserved amount, in minor units.
@@ -33,7 +34,7 @@ pub struct CreditHold {
     /// What a capture took.
     pub captured_amount: Option<i64>,
     /// The ledger row a capture wrote.
-    pub credit_id: Option<i64>,
+    pub credit_id: Option<CreditId>,
     /// A human-readable description.
     pub description: Option<String>,
     /// Free-form data.
@@ -49,7 +50,7 @@ pub struct CreditHold {
     /// When it was soft-deleted.
     pub deleted_at: Option<Timestamp>,
     /// The hold this one is an ancestor's level of; `None` on a hold a call made itself.
-    pub origin_hold_id: Option<i64>,
+    pub origin_hold_id: Option<CreditId>,
     /// 0 on the owner the hold was made for, then the level's position in the chain.
     #[default]
     pub chain_depth: i64,
@@ -78,8 +79,8 @@ impl CreditHold {
     ///
     /// # Errors
     ///
-    /// [`CreditsError::UnsupportedKey`](crate::CreditsError::UnsupportedKey) for a non-integer
-    /// key.
+    /// [`CreditsError::UnsupportedKey`](crate::CreditsError::UnsupportedKey) for a key this
+    /// build doesn't store.
     pub fn of(owner: &ModelRef) -> Result<Builder<Self>> {
         let id = owner_key(owner)?;
         Ok(Self::query()
@@ -93,7 +94,7 @@ impl CreditHold {
     pub fn creditable(&self) -> ModelRef {
         ModelRef {
             kind: self.creditable_type.clone(),
-            id: RefKey::Int(self.creditable_id),
+            id: keys::to_ref(&self.creditable_id),
         }
     }
 
@@ -112,7 +113,8 @@ impl CreditHold {
     /// Whether the hold belongs to `owner`.
     #[must_use]
     pub fn is_owned_by(&self, owner: &ModelRef) -> bool {
-        self.creditable_type == owner.kind && RefKey::Int(self.creditable_id) == owner.id
+        // Any canonical spelling of the key: `"5"` is owner 5, as it is everywhere else.
+        self.creditable_type == owner.kind && keys::parse(&owner.id) == Some(self.creditable_id)
     }
 }
 
@@ -125,7 +127,7 @@ impl CreditHoldFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<CreditHold> {
         create!(CreditHold {
             creditable_type: "user",
-            creditable_id: 1_i64,
+            creditable_id: keys::placeholder_owner(),
             bucket: CreditsConfig::current().bucket(),
             amount: fake.number(1_i64..=1000),
             status: CreditHoldStatus::Held,
@@ -135,15 +137,19 @@ impl CreditHoldFactory {
         })
     }
 
-    /// Of `owner` (an integer key; any other key leaves the default owner).
+    /// Of `owner` (a key this build stores, [`HostKey`]; any other key leaves the default
+    /// owner).
     #[must_use]
     pub fn for_owner(self, owner: &ModelRef) -> Self {
         let kind = owner.kind.clone();
-        let id = match &owner.id {
-            RefKey::Int(id) => *id,
-            RefKey::String(_) => 0,
-        };
-        self.state(move |row, _| row.creditable_type(kind.clone()).creditable_id(id))
+        let id = keys::parse(&owner.id);
+        self.state(move |row, _| {
+            let row = row.creditable_type(kind.clone());
+            match id {
+                Some(id) => row.creditable_id(id),
+                None => row,
+            }
+        })
     }
 
     /// Of `amount`.

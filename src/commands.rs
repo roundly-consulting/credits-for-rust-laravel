@@ -8,6 +8,7 @@ use crate::data::Period;
 use crate::enums::ResetPeriod;
 use crate::error::CreditsError;
 use crate::handle::credits_for;
+use crate::keys::{self, HostKey};
 use crate::provider::Modifiable;
 use crate::resets;
 
@@ -197,7 +198,7 @@ fn integer(value: &str) -> Option<i64> {
 #[derive(FromRow)]
 struct Holder {
     creditable_type: String,
-    creditable_id: i64,
+    creditable_id: HostKey,
 }
 
 /// Every owner with a live ledger row in `bucket`, by morph pair, in pages of 500.
@@ -219,7 +220,7 @@ async fn holders(bucket: &str) -> laravel::Result<Vec<ModelRef>> {
         let size = page.len();
         owners.extend(
             page.into_iter()
-                .map(|row| ModelRef::new(row.creditable_type, row.creditable_id)),
+                .map(|row| ModelRef::new(row.creditable_type, keys::to_ref(&row.creditable_id))),
         );
         if size < 500 {
             return Ok(owners);

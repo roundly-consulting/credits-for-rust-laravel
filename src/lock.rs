@@ -17,6 +17,7 @@
 use laravel::db::{self, col, values};
 
 use crate::error::Result;
+use crate::keys::HostKey;
 use crate::owner::{CreditLevel, lock_order, owner_key};
 
 /// How often a transaction that takes the lock is attempted: a serialisation failure or a
@@ -26,7 +27,7 @@ pub(crate) const ATTEMPTS: u32 = 5;
 const TABLE: &str = "credit_locks";
 
 /// Takes the lock of the owner named by its morph pair.
-pub(crate) async fn acquire_for(kind: &str, id: i64) -> Result<()> {
+pub(crate) async fn acquire_for(kind: &str, id: HostKey) -> Result<()> {
     if bump(kind, id).await? > 0 {
         return Ok(());
     }
@@ -47,7 +48,7 @@ pub(crate) async fn acquire_levels(levels: &[CreditLevel]) -> Result<()> {
     Ok(())
 }
 
-async fn bump(kind: &str, id: i64) -> Result<u64> {
+async fn bump(kind: &str, id: HostKey) -> Result<u64> {
     Ok(db::table(TABLE)
         .filter(col("creditable_type").eq(kind.to_owned()))
         .filter(col("creditable_id").eq(id))

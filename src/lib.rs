@@ -41,6 +41,7 @@ mod resets;
 mod traits;
 
 mod jobs;
+mod keys;
 
 pub use config::CreditsConfig;
 pub use contract::CreditsApi;
@@ -53,6 +54,7 @@ pub use events::{CreditHoldCaptured, CreditHoldExpired, CreditHoldReleased, Cred
 pub use fake::{CreditsFake, Recorded};
 pub use handle::{CreditBuckets, CreditsScope, credits, credits_for};
 pub use jobs::ExpireCreditHoldsJob;
+pub use keys::{CreditId, HostKey, host_key_type, primary_key_type};
 pub use ledger::Overflow;
 pub use manager::CreditsManager;
 pub use models::{Credit, CreditFactory, CreditHold, CreditHoldFactory};

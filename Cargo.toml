@@ -32,6 +32,15 @@ mysql = [
     "package-toolkit-for-rust-laravel/mysql",
     "money-for-rust-laravel/mysql",
 ]
+## Owners (`creditable_id`) keyed by UUID (`CREDITS_KEY_TYPE=uuid`) instead of an integer.
+uuid-keys = []
+## Owners (`creditable_id`) keyed by ULID (`CREDITS_KEY_TYPE=ulid`) instead of an integer.
+ulid-keys = []
+## Ledger rows and holds keyed by a version 7 UUID (`CREDITS_PRIMARY_KEY_TYPE=uuid`) instead of an
+## auto-incrementing integer.
+uuid-ids = []
+## Ledger rows and holds keyed by a ULID (`CREDITS_PRIMARY_KEY_TYPE=ulid`).
+ulid-ids = []
 
 [package.metadata.docs.rs]
 features = ["sqlite"]
