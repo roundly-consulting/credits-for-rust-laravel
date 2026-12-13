@@ -1,5 +1,4 @@
 use laravel::model::update;
-use laravel::stream::TryStreamExt;
 use laravel::time::Timestamp;
 
 use super::transaction;
@@ -8,8 +7,12 @@ use crate::enums::CreditHoldStatus;
 use crate::error::Result;
 use crate::events::CreditHoldExpired;
 use crate::holds;
+use crate::keys::CreditId;
 use crate::models::CreditHold;
 use crate::owner::CreditParents;
+
+/// Holds read per page.
+const PAGE: u64 = 100;
 
 /// The expiry sweep: marks every hold whose `expires_at` has passed as expired and dispatches
 /// [`CreditHoldExpired`] for it. A stale hold stopped reserving credits the moment it expired;
@@ -33,12 +36,32 @@ impl ExpireCreditHolds {
         let now = now.unwrap_or_else(holds::now);
         let parents = CreditParents::current().await;
         let mut expired = 0;
-        let mut pages = CreditHold::query()
-            .filter(CreditHold::not_trashed())
-            .filter(CreditHold::stale(now))
-            .chunk_by_id(100);
-        while let Some(page) = pages.try_next().await? {
-            for hold in page {
+        // Keyset pages on the hold's own key, as PHP's `chunkById`: the framework's `chunk_by_id`
+        // reads integer keys only, so UUID and ULID ids (`uuid-ids` / `ulid-ids`) failed there.
+        let mut after: Option<CreditId> = None;
+        loop {
+            let mut page = CreditHold::query()
+                .filter(CreditHold::not_trashed())
+                .filter(CreditHold::stale(now));
+            if let Some(after) = after {
+                page = page.filter(CreditHold::id.gt(after));
+            }
+            let holds = page.order_by(CreditHold::id.asc()).limit(PAGE).get().await?;
+            // Laravel Rust binds a ULID upper case: lower-case ULIDs (PHP's `HasUlids`) all
+            // compare greater than the cursor, so the next page would repeat this one forever.
+            if let Some(after) = after
+                && holds.iter().any(|hold| hold.id <= after)
+            {
+                return Err(laravel::Error::msg(format!(
+                    "Expiring credit holds stopped: the keys did not move past [{after}]. ULID keys must be stored upper case."
+                ))
+                .into());
+            }
+            let Some(last) = holds.last().map(|hold| hold.id) else {
+                break;
+            };
+            after = Some(last);
+            for hold in holds {
                 expired += expire(&parents, hold, now).await?;
             }
         }

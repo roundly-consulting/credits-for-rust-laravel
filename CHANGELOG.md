@@ -36,3 +36,5 @@ All notable changes to `credits-for-rust-laravel` are documented in this file. T
 
 - A scope named by the owner's canonical text key (`"5"`) captures and releases that owner's
   holds instead of refusing them as `ForeignHold`.
+- The hold expiry sweep pages on the hold's own key, so UUID and ULID ids (`uuid-ids` / `ulid-ids`)
+  expire instead of failing; lower-case ULIDs stop the sweep with an error instead of looping.

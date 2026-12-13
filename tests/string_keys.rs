@@ -326,3 +326,60 @@ async fn the_owner_columns_and_ids_follow_the_build(app: Application) -> laravel
     assert_eq!(locks, 1);
     Ok(())
 }
+
+// The expiry sweep pages on the hold's own key, so UUID and ULID ids expire like integer ones.
+#[laravel::test(app = keyed)]
+async fn the_expiry_sweep_pages_on_the_build_ids(app: Application) -> laravel::Result<()> {
+    let start = laravel::now().timestamp();
+    app.travel_to(start);
+    let ada = member("ada").await?;
+    ada.modify_credits(100, None, false, None).await?;
+    let past = start + laravel::time::ToSpan::minutes(5);
+    for _ in 0..3 {
+        ada.hold_credits(10, Some(past), None, None).await?;
+    }
+    let kept = ada.hold_credits(10, None, None, None).await?;
+    assert_eq!(credits().await?.expire_holds(Some(past)).await?, 3);
+    let held: Vec<CreditHold> = CreditHold::query()
+        .filter(CreditHold::status.eq(CreditHoldStatus::Held))
+        .get()
+        .await?;
+    assert_eq!(held.iter().map(|hold| hold.id).collect::<Vec<_>>(), vec![kept.id]);
+    Ok(())
+}
+
+// Laravel Rust binds a ULID upper case and PHP's `HasUlids` stores it lower case, so a cursor over
+// lower-case ids never moves: the sweep stops with an error instead of repeating a page forever.
+#[cfg(feature = "ulid-ids")]
+#[laravel::test(app = keyed)]
+async fn sweeping_lower_case_ulid_holds_stops_instead_of_looping(app: Application) -> laravel::Result<()> {
+    let start = laravel::now().timestamp();
+    app.travel_to(start);
+    let ada = member("ada").await?;
+    ada.modify_credits(100, None, false, None).await?;
+    let past = start + laravel::time::ToSpan::minutes(5);
+    for _ in 0..3 {
+        let hold = ada.hold_credits(10, Some(past), None, None).await?;
+        db::table("credit_holds")
+            .filter(col("id").eq(hold.id))
+            .update(laravel::db::values! { id: hold.id.to_string().to_ascii_lowercase() })
+            .await?;
+    }
+    let swept = tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        credits().await?.expire_holds(Some(past)).await
+    })
+    .await;
+    let Ok(swept) = swept else {
+        panic!("it repeated a page forever");
+    };
+    // SQLite compares bytes: every lower-case id sorts after the upper-case cursor, so the sweep
+    // must stop with an error. PostgreSQL's default collation orders letters case-insensitively,
+    // so there it may finish.
+    if std::env::var("DB_CONNECTION").map_or(true, |connection| connection == "sqlite") {
+        let Err(error) = swept else {
+            panic!("the sweep must stop with an error, got {swept:?}");
+        };
+        assert!(error.to_string().contains("did not move past"), "{error}");
+    }
+    Ok(())
+}
