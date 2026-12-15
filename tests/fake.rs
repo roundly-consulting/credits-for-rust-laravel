@@ -16,8 +16,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 use credits_for_rust_laravel::{
-    CaptureHold, Credit, CreditHold, CreditHoldStatus, CreditsApi, CreditsError, CreditsFake, HasCredits, Recorded,
-    ResetPeriod, credits, credits_for,
+    CaptureHold, Credit, CreditHold, CreditHoldStatus, CreditsApi, CreditsError, CreditsFake, HasCredits, ModelRef,
+    Recorded, ResetPeriod, credits, credits_for,
 };
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
@@ -198,5 +198,24 @@ async fn the_fake_resets_once_per_period(app: Application) -> laravel::Result<()
     assert_eq!(message, "Expected no reset, but one was.");
     assert_eq!(fake.format(150, Some(2), None, Some(2))?, "1.50");
     assert!(fake.currency(None)?.is_none());
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn the_fake_reads_a_balance_at_the_stored_precision(app: Application) -> laravel::Result<()> {
+    let second: laravel::time::Timestamp = "2026-01-01T00:00:00Z".parse()?;
+    app.travel_to(second + 200.milliseconds());
+    let real = user("Real").await?;
+    real.modify_credits(100, None, false, None).await?;
+    let before = Some(second + 100.milliseconds());
+    let after = Some(second + 300.milliseconds());
+    assert_eq!(real.credits_balance(before, None).await?, 0);
+    assert_eq!(real.credits_balance(after, None).await?, 100);
+
+    fake(&app);
+    let faked = user("Faked").await?;
+    faked.modify_credits(100, None, false, None).await?;
+    assert_eq!(faked.credits_balance(before, None).await?, 0);
+    assert_eq!(faked.credits_balance(after, None).await?, 100);
     Ok(())
 }

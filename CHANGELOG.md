@@ -34,6 +34,9 @@ All notable changes to `credits-for-rust-laravel` are documented in this file. T
 
 ### Fixed
 
+- `CreditsFake` reads a point-in-time balance at the stored precision: it truncates the row time
+  and `at` to the default connection's `DB_TIME_PRECISION`, as the real ledger does, instead of
+  rounding both to the nearest second.
 - A scope named by the owner's canonical text key (`"5"`) captures and releases that owner's
   holds instead of refusing them as `ForeignHold`.
 - The hold expiry sweep pages on the hold's own key, so UUID and ULID ids (`uuid-ids` / `ulid-ids`)

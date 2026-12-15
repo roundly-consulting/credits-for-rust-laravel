@@ -3,7 +3,9 @@
 use std::collections::HashSet;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use laravel::time::{Timestamp, Unit};
+use laravel::config::database::Database;
+use laravel::context::Context;
+use laravel::time::Timestamp;
 use money_for_rust_laravel::{Currency, RoundingMode};
 use package_toolkit_for_rust_laravel::async_trait;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
@@ -23,6 +25,24 @@ use crate::manager::CreditsManager;
 use crate::models::{Credit, CreditHold};
 use crate::owner::{CreditLevel, CreditParents, ParentResolver, owner_key};
 use crate::resets;
+
+/// `at` as the real ledger compares it: truncated to the default connection's time precision
+/// (`DB_TIME_PRECISION`, microseconds by default), as a model's `created_at` and a bound `at` are.
+fn stored(at: Timestamp) -> Timestamp {
+    let precision = Context::current()
+        .and_then(|_| laravel::config().get::<Database>().cloned())
+        .and_then(|database| {
+            database
+                .connections
+                .get(&database.default)
+                .map(|connection| connection.time_precision)
+        })
+        .unwrap_or(6)
+        .min(9);
+    let step = 10_i128.pow(9 - u32::from(precision));
+    let nanos = at.as_nanosecond();
+    Timestamp::from_nanosecond(nanos - nanos.rem_euclid(step)).unwrap_or(at)
+}
 
 /// What the fake recorded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,8 +144,7 @@ impl CreditsFake {
     }
 
     fn pending(&self, owner: &ModelRef, at: Option<Timestamp>, in_bucket: impl Fn(&str) -> bool) -> Vec<i64> {
-        // The real ledger stores `created_at` to the second.
-        let up_to = at.and_then(|at| at.round(Unit::Second).ok());
+        let up_to = at.map(stored);
         self.state()
             .ledger
             .iter()
@@ -185,8 +204,7 @@ impl CreditsFake {
             )?;
         }
         ledger::balance_after(balance, change.amount, &bucket)?;
-        let now = holds::now();
-        let at = now.round(Unit::Second).unwrap_or(now);
+        let at = stored(holds::now());
         let mut state = self.state();
         state.ledger.push(Pending {
             owner: owner.clone(),
