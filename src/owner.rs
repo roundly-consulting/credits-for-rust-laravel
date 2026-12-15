@@ -157,3 +157,27 @@ pub(crate) fn lock_order(mut levels: Vec<CreditLevel>) -> Vec<CreditLevel> {
     levels.sort_by(|a, b| (a.depth, &a.owner.kind, &a.owner.id).cmp(&(b.depth, &b.owner.kind, &b.owner.id)));
     levels
 }
+
+#[cfg(all(test, not(any(feature = "uuid-keys", feature = "ulid-keys"))))]
+mod tests {
+    use super::*;
+
+    fn level(id: impl Into<package_toolkit_for_rust_laravel::reference::RefKey>, depth: usize) -> CreditLevel {
+        CreditLevel {
+            owner: ModelRef::new("user", id),
+            depth,
+            ceiling: false,
+        }
+    }
+
+    #[test]
+    fn the_lock_order_follows_the_stored_key_whatever_its_spelling() {
+        // `holds::lock_levels` sorts by (depth, type, stored key); a debit must meet owners in that order.
+        let ordered = lock_order(vec![level(10, 0), level("9", 0), level("100", 1), level(11, 1)]);
+        let keys: Vec<(usize, HostKey)> = ordered
+            .iter()
+            .map(|level| (level.depth, owner_key(&level.owner).unwrap_or_default()))
+            .collect();
+        assert_eq!(keys, vec![(0, 9), (0, 10), (1, 11), (1, 100)]);
+    }
+}

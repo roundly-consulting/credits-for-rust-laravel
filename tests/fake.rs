@@ -201,6 +201,26 @@ async fn the_fake_resets_once_per_period(app: Application) -> laravel::Result<()
     Ok(())
 }
 
+#[laravel::test(app = common::create_holds)]
+async fn the_fake_matches_an_owner_by_its_canonical_key(app: Application) -> laravel::Result<()> {
+    let fake = fake(&app);
+    let ada = user("Ada").await?;
+    let by_int = owner(&ada);
+    let by_text = ModelRef::new(by_int.kind.clone(), by_int.id.to_string());
+
+    credits_for(by_int.clone()).add(100, None, None).await?;
+    assert_eq!(credits_for(by_text.clone()).balance(None).await?, 100);
+    credits_for(by_text.clone()).deduct(10, None, None).await?;
+    let hold = credits_for(by_text.clone()).hold(5, None, None, None).await?;
+    assert_eq!(credits_for(by_int.clone()).held().await?, 5);
+    assert_eq!(credits_for(by_int.clone()).balance(None).await?, 90);
+    assert!(hold.is_owned_by(&by_int));
+
+    fake.assert_added(&by_text, Some(100), None);
+    fake.assert_deducted(&by_int, Some(10), None);
+    Ok(())
+}
+
 #[laravel::test(app = common::create)]
 async fn the_fake_reads_a_balance_at_the_stored_precision(app: Application) -> laravel::Result<()> {
     let second: laravel::time::Timestamp = "2026-01-01T00:00:00Z".parse()?;
