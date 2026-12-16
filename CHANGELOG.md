@@ -32,6 +32,10 @@ All notable changes to `credits-for-rust-laravel` are documented in this file. T
 - A string owner key counts only in its canonical spelling: `"5"` names owner 5, while `"05"`,
   `"+5"` and `" 5"` are `UnsupportedKey`.
 - Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
+- With `ulid-keys` / `ulid-ids`, `HostKey` / `CreditId` are the toolkit's `LowerUlid`: owner keys and
+  the ledger's own ids are bound and stored lower case, as PHP's `HasUlids` writes them, so rows the
+  PHP twin wrote match on PostgreSQL and SQLite and the hold expiry sweep walks them. A ULID owner key
+  now reads in lower or upper case (mixed case is still `UnsupportedKey`); both name the same owner.
 
 ### Fixed
 

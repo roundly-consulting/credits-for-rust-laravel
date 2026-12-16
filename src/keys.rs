@@ -22,9 +22,10 @@ compile_error!("enable one of the `ulid-ids` and `uuid-ids` features, not both")
 /// the `ulid-keys` / `uuid-keys` feature (`CREDITS_KEY_TYPE`).
 #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
 pub type HostKey = i64;
-/// An owner's key (the `ulid-keys` feature).
+/// An owner's key (the `ulid-keys` feature): the toolkit's `LowerUlid`, bound and stored lower
+/// case as PHP's `HasUlids` writes it.
 #[cfg(feature = "ulid-keys")]
-pub type HostKey = laravel::str::Ulid;
+pub type HostKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
 /// An owner's key (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type HostKey = laravel::str::Uuid;
@@ -33,9 +34,10 @@ pub type HostKey = laravel::str::Uuid;
 /// with the `ulid-ids` / `uuid-ids` feature (`CREDITS_PRIMARY_KEY_TYPE`).
 #[cfg(not(any(feature = "ulid-ids", feature = "uuid-ids")))]
 pub type CreditId = i64;
-/// The key of a ledger row or a hold (the `ulid-ids` feature).
+/// The key of a ledger row or a hold (the `ulid-ids` feature): the toolkit's `LowerUlid`, stored
+/// lower case as PHP's `HasUlids` writes it.
 #[cfg(feature = "ulid-ids")]
-pub type CreditId = laravel::str::Ulid;
+pub type CreditId = package_toolkit_for_rust_laravel::ulid::LowerUlid;
 /// The key of a ledger row or a hold (the `uuid-ids` feature).
 #[cfg(feature = "uuid-ids")]
 pub type CreditId = laravel::str::Uuid;
@@ -78,23 +80,31 @@ pub(crate) const fn described() -> &'static str {
     }
 }
 
-/// `key` as this build's owner key, only in its canonical spelling: an integer as `5` or `"5"`
-/// (never `"05"`, `"+5"` or `" 5"`), a UUID in lowercase hyphenated form, a ULID in uppercase
-/// (what PHP's `Str::uuid7()` / `Str::ulid()` store). So one owner never answers to many
-/// spellings.
+/// `key` as this build's owner key, only in a canonical spelling: an integer as `5` or `"5"`
+/// (never `"05"`, `"+5"` or `" 5"`), a UUID in lowercase hyphenated form (what PHP's
+/// `Str::uuid7()` stores), a ULID in its 26 characters all lower case (what PHP's `HasUlids` and
+/// this build store) or all upper case, never mixed. Every spelling binds as the stored key.
 #[must_use]
 pub(crate) fn parse(key: &RefKey) -> Option<HostKey> {
     #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
     {
         key.as_int()
     }
-    #[cfg(any(feature = "ulid-keys", feature = "uuid-keys"))]
+    #[cfg(feature = "uuid-keys")]
     {
         let RefKey::String(text) = key else {
             return None;
         };
         let parsed: HostKey = text.parse().ok()?;
         (parsed.to_string() == *text).then_some(parsed)
+    }
+    #[cfg(feature = "ulid-keys")]
+    {
+        let RefKey::String(text) = key else {
+            return None;
+        };
+        let parsed: HostKey = text.parse().ok()?;
+        (parsed.to_string() == *text || parsed.to_string().to_ascii_uppercase() == *text).then_some(parsed)
     }
 }
 
@@ -121,7 +131,7 @@ pub(crate) fn placeholder_owner() -> HostKey {
     }
     #[cfg(feature = "ulid-keys")]
     {
-        laravel::str::ulid()
+        HostKey::generate()
     }
     #[cfg(feature = "uuid-keys")]
     {
@@ -140,7 +150,7 @@ pub(crate) fn unsaved_id(last: &mut i64) -> CreditId {
     }
     #[cfg(feature = "ulid-ids")]
     {
-        laravel::str::ulid()
+        CreditId::generate()
     }
     #[cfg(feature = "uuid-ids")]
     {
@@ -184,11 +194,16 @@ mod tests {
     fn ulid_owner_keys_are_canonical() {
         let spelled = "01HZY3M5Q8V2N4K6R9T0W1X2Y3";
         let parsed = parse(&RefKey::String(spelled.into()));
-        assert_eq!(parsed.map(|id| id.to_string()).as_deref(), Some(spelled));
-        assert_eq!(parse(&RefKey::String(spelled.to_lowercase())), None);
+        // Stored and printed lower case, as PHP's `HasUlids` writes it: the same key.
+        assert_eq!(parsed.map(|id| id.to_string()), Some(spelled.to_lowercase()));
+        assert_eq!(parse(&RefKey::String(spelled.to_lowercase())), parsed);
+        assert_eq!(parse(&RefKey::String("01HZY3M5Q8V2N4K6R9T0W1x2y3".into())), None);
         assert_eq!(parse(&RefKey::Int(5)), None);
         assert_eq!((host_key_type(), described()), ("ulid", "ULID"));
-        assert_eq!(parsed.map(|id| to_ref(&id)), Some(RefKey::String(spelled.into())));
+        assert_eq!(
+            parsed.map(|id| to_ref(&id)),
+            Some(RefKey::String(spelled.to_lowercase()))
+        );
         assert_ne!(placeholder_owner(), placeholder_owner());
     }
 

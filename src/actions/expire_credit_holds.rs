@@ -47,13 +47,13 @@ impl ExpireCreditHolds {
                 page = page.filter(CreditHold::id.gt(after));
             }
             let holds = page.order_by(CreditHold::id.asc()).limit(PAGE).get().await?;
-            // Laravel Rust binds a ULID upper case: lower-case ULIDs (PHP's `HasUlids`) all
-            // compare greater than the cursor, so the next page would repeat this one forever.
+            // A table that mixes ULID cases (ids written upper case next to `HasUlids`' lower case)
+            // doesn't page in time order, so the next page would repeat this one forever.
             if let Some(after) = after
                 && holds.iter().any(|hold| hold.id <= after)
             {
                 return Err(laravel::Error::msg(format!(
-                    "Expiring credit holds stopped: the keys did not move past [{after}]. ULID keys must be stored upper case."
+                    "Expiring credit holds stopped: the keys did not move past [{after}]. ULID keys must be stored lower case."
                 ))
                 .into());
             }

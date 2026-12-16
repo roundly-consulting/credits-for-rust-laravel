@@ -113,7 +113,7 @@ fn assert_stored_id(id: CreditId) {
     let text = id.to_string();
     match primary_key_type() {
         "uuid" => assert_eq!((text.len(), text.to_lowercase()), (36, text.clone()), "{text}"),
-        "ulid" => assert_eq!((text.len(), text.to_uppercase()), (26, text.clone()), "{text}"),
+        "ulid" => assert_eq!((text.len(), text.to_lowercase()), (26, text.clone()), "{text}"),
         _ => assert!(text.parse::<i64>().is_ok_and(|id| id > 0), "{text}"),
     }
 }
@@ -222,7 +222,7 @@ async fn keys_this_build_does_not_store_are_refused(app: Application) -> laravel
         ],
         "ulid" => vec![
             ModelRef::new("member", 5_i64),
-            ModelRef::new("member", id.to_lowercase()),
+            ModelRef::new("member", format!("{}{}", &id[..13], id[13..].to_uppercase())),
         ],
         _ => vec![
             ModelRef::new("member", format!("0{id}")),
@@ -348,23 +348,21 @@ async fn the_expiry_sweep_pages_on_the_build_ids(app: Application) -> laravel::R
     Ok(())
 }
 
-// Laravel Rust binds a ULID upper case and PHP's `HasUlids` stores it lower case, so a cursor over
-// lower-case ids never moves: the sweep stops with an error instead of repeating a page forever.
+// Q28: ULID ids bind and store lower case, as PHP's `HasUlids` writes them, so the sweep's keyset
+// walks the holds PHP wrote: the cursor moves past each lower-case id.
 #[cfg(feature = "ulid-ids")]
 #[laravel::test(app = keyed)]
-async fn sweeping_lower_case_ulid_holds_stops_instead_of_looping(app: Application) -> laravel::Result<()> {
+async fn sweeping_lower_case_ulid_holds_walks_every_hold(app: Application) -> laravel::Result<()> {
     let start = laravel::now().timestamp();
     app.travel_to(start);
     let ada = member("ada").await?;
     ada.modify_credits(100, None, false, None).await?;
     let past = start + laravel::time::ToSpan::minutes(5);
     for _ in 0..3 {
-        let hold = ada.hold_credits(10, Some(past), None, None).await?;
-        db::table("credit_holds")
-            .filter(col("id").eq(hold.id))
-            .update(laravel::db::values! { id: hold.id.to_string().to_ascii_lowercase() })
-            .await?;
+        ada.hold_credits(10, Some(past), None, None).await?;
     }
+    let ids: Vec<String> = db::table("credit_holds").select(["id"]).pluck("id").await?;
+    assert!(ids.iter().all(|id| *id == id.to_lowercase()), "{ids:?}");
     let swept = tokio::time::timeout(std::time::Duration::from_secs(30), async {
         credits().await?.expire_holds(Some(past)).await
     })
@@ -372,14 +370,29 @@ async fn sweeping_lower_case_ulid_holds_stops_instead_of_looping(app: Applicatio
     let Ok(swept) = swept else {
         panic!("it repeated a page forever");
     };
-    // SQLite compares bytes: every lower-case id sorts after the upper-case cursor, so the sweep
-    // must stop with an error. PostgreSQL's default collation orders letters case-insensitively,
-    // so there it may finish.
-    if std::env::var("DB_CONNECTION").map_or(true, |connection| connection == "sqlite") {
-        let Err(error) = swept else {
-            panic!("the sweep must stop with an error, got {swept:?}");
-        };
-        assert!(error.to_string().contains("did not move past"), "{error}");
-    }
+    assert_eq!(swept?, 3);
+    Ok(())
+}
+
+// Q28: a ULID owner key is bound and stored lower case, as PHP's `HasUlids` writes it, so the PHP
+// twin's ledger rows count on PostgreSQL and SQLite; an upper-case spelling is the same owner.
+#[cfg(feature = "ulid-keys")]
+#[laravel::test(app = keyed)]
+async fn ulid_owner_keys_are_stored_lower_case_and_read_in_either_case(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ada = member("ada").await?;
+    let lower = ada.id.to_string();
+    assert_eq!(lower, lower.to_lowercase());
+    let upper = ModelRef::new("member", lower.to_uppercase());
+
+    credits_for(upper.clone()).add(5, None, None).await?;
+
+    let stored: Vec<String> = db::table("credits")
+        .select(["creditable_id"])
+        .pluck("creditable_id")
+        .await?;
+    assert_eq!(stored, vec![lower]);
+    assert_eq!(credits_for(ModelRef::of(&ada)).balance(None).await?, 5);
+    assert_eq!(credits_for(upper).balance(None).await?, 5);
     Ok(())
 }
