@@ -1,9 +1,9 @@
 //! The host fixtures of the key-type builds: members, and teams nested by `parent_id`, keyed by
 //! the owner key type this build stores.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("members", |table| {
             #[cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]

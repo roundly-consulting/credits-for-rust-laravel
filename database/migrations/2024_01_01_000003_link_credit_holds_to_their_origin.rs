@@ -1,9 +1,9 @@
 //! A hold on an owner with credit parents (or extra ceilings) is one hold per level: the one the
 //! call made (its origin, depth 0) and a linked hold on each other level pointing back at it.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .alter("credit_holds", |table| {
             #[cfg(not(any(feature = "uuid-ids", feature = "ulid-ids")))]

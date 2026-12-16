@@ -3,9 +3,9 @@
 //! write so racing writes of one owner serialise on every isolation level; it is never read
 //! for a balance.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("credits", |table| {
             // `CREDITS_PRIMARY_KEY_TYPE`: the `uuid-ids` / `ulid-ids` feature picks the id.

@@ -1,9 +1,9 @@
 //! One row per owner, bucket and period that was reset. The primary key makes a periodic reset
 //! idempotent: a second run in the same period finds the row and leaves the balance alone.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("credit_resets", |table| {
             // `CREDITS_KEY_TYPE`: the `uuid-keys` / `ulid-keys` feature picks the owner columns.

@@ -1,9 +1,9 @@
 //! Reservations against one bucket. A hold writes no ledger row until it is captured; the
 //! capture's row is linked through `credit_id`.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("credit_holds", |table| {
             // `CREDITS_PRIMARY_KEY_TYPE`: the `uuid-ids` / `ulid-ids` feature picks the id.

@@ -31,6 +31,7 @@ All notable changes to `credits-for-rust-laravel` are documented in this file. T
   never a panic.
 - A string owner key counts only in its canonical spelling: `"5"` names owner 5, while `"05"`,
   `"+5"` and `" 5"` are `UnsupportedKey`.
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
 
 ### Fixed
 
