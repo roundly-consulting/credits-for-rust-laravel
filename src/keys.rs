@@ -22,10 +22,10 @@ compile_error!("enable one of the `ulid-ids` and `uuid-ids` features, not both")
 /// the `ulid-keys` / `uuid-keys` feature (`CREDITS_KEY_TYPE`).
 #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
 pub type HostKey = i64;
-/// An owner's key (the `ulid-keys` feature): the toolkit's `LowerUlid`, bound and stored lower
-/// case as PHP's `HasUlids` writes it.
+/// An owner's key (the `ulid-keys` feature): `laravel::str::Ulid`, bound and stored lower case as
+/// PHP's `HasUlids` writes it.
 #[cfg(feature = "ulid-keys")]
-pub type HostKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+pub type HostKey = laravel::str::Ulid;
 /// An owner's key (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type HostKey = laravel::str::Uuid;
@@ -34,10 +34,10 @@ pub type HostKey = laravel::str::Uuid;
 /// with the `ulid-ids` / `uuid-ids` feature (`CREDITS_PRIMARY_KEY_TYPE`).
 #[cfg(not(any(feature = "ulid-ids", feature = "uuid-ids")))]
 pub type CreditId = i64;
-/// The key of a ledger row or a hold (the `ulid-ids` feature): the toolkit's `LowerUlid`, stored
-/// lower case as PHP's `HasUlids` writes it.
+/// The key of a ledger row or a hold (the `ulid-ids` feature): `laravel::str::Ulid`, stored lower
+/// case as PHP's `HasUlids` writes it.
 #[cfg(feature = "ulid-ids")]
-pub type CreditId = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+pub type CreditId = laravel::str::Ulid;
 /// The key of a ledger row or a hold (the `uuid-ids` feature).
 #[cfg(feature = "uuid-ids")]
 pub type CreditId = laravel::str::Uuid;
@@ -131,7 +131,7 @@ pub(crate) fn placeholder_owner() -> HostKey {
     }
     #[cfg(feature = "ulid-keys")]
     {
-        HostKey::generate()
+        laravel::str::ulid()
     }
     #[cfg(feature = "uuid-keys")]
     {
@@ -150,7 +150,7 @@ pub(crate) fn unsaved_id(last: &mut i64) -> CreditId {
     }
     #[cfg(feature = "ulid-ids")]
     {
-        CreditId::generate()
+        laravel::str::ulid()
     }
     #[cfg(feature = "uuid-ids")]
     {
